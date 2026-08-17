@@ -133,3 +133,4 @@
 | 2026-08-14 | ygg 同步升级 v1.0.0：旧版(config 无 secret)升级后 C2 拒绝默认 secret 致启动失败循环重启，手动补随机 secret 恢复。⚠️ 升级兼容：老部署(config 无 secret)升级到 v1.0.0 需设 secret，旧版升级不写 I2 标记故不自动回滚 |
 | 2026-08-17 | feat: 白名单 IP 编辑（v1.0.1）——`PUT /api/rule/:port/ip/:ip` 改 IP 值+备注，前端 ✎ 编辑按钮+弹窗，防锁死限制改当前来源 IP。config.example.yaml secret 改示例随机值（v1.0.0 拒绝默认）。已部署 zkkf(scp) + ygg(自升级，I2 标记机制真机验证：检测标记→启动成功→清除) |
 | 2026-08-17 | style（v1.0.2）：编辑按钮统一为透明小按钮样式（hover 蓝），与删除按钮协调。已部署 zkkf + ygg |
+| 2026-08-17 | doc: Token 成本优化纪律同步——sync 拆两级（每 bug 轻量 commit，攒批才 sync）+ bugfix 会话切分 100K + 修改边界声明 + 搜索省 token 纪律 + docs/skill-usage.md 速查（与 CrmApiService 同源，本地 skill/文档改动，无业务代码变更） |
