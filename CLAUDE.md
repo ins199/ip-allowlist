@@ -48,6 +48,10 @@ IPAW_DRY_RUN=1 go run . -config config.example.yaml -data /tmp/test.json -bind 1
 curl -X POST http://127.0.0.1:10443/api/login -d '{"username":"admin","password":"changeme"}' -H 'Content-Type: application/json'
 ```
 
+## Skill 使用速查
+
+> **Skill 快捷命令触发词 + Token 优化使用技巧：见 `docs/skill-usage.md`**（什么时候对 AI 说什么话触发哪个 skill、会话切分/commit vs sync 节奏，防遗忘）。
+
 ## 完成标准
 
 1. `go build ./...` 通过
