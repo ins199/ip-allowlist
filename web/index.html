@@ -49,6 +49,10 @@
     .card { background: #fff; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.05); margin-bottom: 16px; }
     .card-header { padding: 14px 20px; border-bottom: 1px solid #f0f0f0; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
     .card-body { padding: 18px 20px; }
+    .card-header.collapsible { cursor: pointer; user-select: none; }
+    .card-header.collapsible .caret { color: #9ca3af; font-size: 12px; transition: transform .2s ease; }
+    .card.collapsed .card-body { display: none; }
+    .card.collapsed .card-header.collapsible .caret { transform: rotate(-90deg); }
 
     .rule { border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; margin-bottom: 12px; }
     .rule-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
@@ -135,6 +139,24 @@
     .modal .btn-ok:hover { background: #1765cc; }
     .modal .btn-cancel { background: #f3f4f6; color: #374151; }
 
+    /* Toast 轻提示 */
+    #toast-container {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 9999; display: flex; flex-direction: column; gap: 10px;
+      align-items: center; pointer-events: none;
+    }
+    .toast {
+      max-width: 90vw; padding: 11px 18px; border-radius: 8px;
+      color: #fff; font-size: 14px; line-height: 1.4;
+      box-shadow: 0 4px 16px rgba(0,0,0,.18); word-break: break-word;
+      background: #1f2937; opacity: 0; transform: translateY(-10px);
+      transition: opacity .25s ease, transform .25s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.success { background: #059669; }
+    .toast.error { background: #dc2626; }
+    .toast.warning { background: #d97706; }
+
     /* 移动端适配 */
     @media (max-width: 640px) {
       body { background: #fff; }
@@ -152,6 +174,8 @@
       .new-rule button { width: 100%; }
       .strict-toggle { flex-wrap: wrap; }
       .server-grid { grid-template-columns: repeat(2, 1fr); }
+      #toast-container { top: 12px; width: calc(100% - 24px); }
+      .toast { max-width: 100%; width: 100%; font-size: 13px; padding: 10px 14px; }
     }
   </style>
 </head>
@@ -265,9 +289,12 @@
       </div>
     </div>
 
-    <!-- 最近登录记录 -->
-    <div class="card">
-      <div class="card-header">📋 最近登录记录 <span style="font-size:12px;color:#9ca3af;font-weight:normal;">保留最近 50 条</span></div>
+    <!-- 最近登录记录（点击标题折叠/展开） -->
+    <div class="card collapsed" id="login-logs-card">
+      <div class="card-header collapsible" id="login-logs-toggle">
+        <span>📋 最近登录记录 <span style="font-size:12px;color:#9ca3af;font-weight:normal;">保留最近 50 条</span></span>
+        <span class="caret">▾</span>
+      </div>
       <div class="card-body">
         <div id="login-logs"><span style="color:#9ca3af;font-size:13px;">--</span></div>
       </div>
@@ -320,6 +347,27 @@
       var d = document.createElement('div');
       d.textContent = s == null ? '' : String(s);
       return d.innerHTML;
+    }
+
+    // ===== Toast 轻提示（替代原生 alert 弹窗） =====
+    function toast(msg, type) {
+      var box = document.getElementById('toast-container');
+      if (!box) {
+        box = document.createElement('div');
+        box.id = 'toast-container';
+        document.body.appendChild(box);
+      }
+      var el = document.createElement('div');
+      el.className = 'toast ' + (type || 'info');
+      el.textContent = msg == null ? '' : String(msg);
+      box.appendChild(el);
+      requestAnimationFrame(function() { el.classList.add('show'); });
+      // 长文案停留更久，避免还没读完就消失
+      var dur = Math.min(6000, Math.max(2000, String(msg || '').length * 90));
+      setTimeout(function() {
+        el.classList.remove('show');
+        setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
+      }, dur);
     }
 
     // ===== 登录 =====
@@ -375,16 +423,16 @@
       var oldP = document.getElementById('pass-old').value;
       var newP = document.getElementById('pass-new').value;
       var cfm = document.getElementById('pass-confirm').value;
-      if (newP !== cfm) { alert('两次输入的新密码不一致'); return; }
+      if (newP !== cfm) { toast('两次输入的新密码不一致', 'error'); return; }
       api('/change-password', { method: 'POST', body: { old_password: oldP, new_password: newP } }).then(function(d) {
         if (d.code === 1) {
-          alert('密码已修改，请重新登录');
+          toast('密码已修改，请重新登录', 'success');
           closePassModal();
           showLogin();
         } else {
-          alert(d.msg || '修改失败');
+          toast(d.msg || '修改失败', 'error');
         }
-      }).catch(function() { alert('修改失败: 网络错误'); });
+      }).catch(function() { toast('修改失败: 网络错误', 'error'); });
     });
     document.getElementById('pass-modal').addEventListener('click', function(e) {
       if (e.target === this) closePassModal();
@@ -401,14 +449,14 @@
       if (!currentEditIp) return;
       var nv = document.getElementById('edit-ip-value').value.trim();
       var remark = document.getElementById('edit-ip-remark').value.trim();
-      if (!nv) { alert('IP 不能为空'); return; }
+      if (!nv) { toast('IP 不能为空', 'error'); return; }
       api('/rule/' + currentEditIp.port + '/ip/' + encodeURIComponent(currentEditIp.ip), {
         method: 'PUT', body: { ip: nv, remark: remark }
       }).then(function(d) {
         closeEditIpModal();
         if (d.code === 1) { loadRules(); }
-        else { alert(d.msg || '更新失败'); }
-      }).catch(function() { alert('更新失败: 网络错误'); });
+        else { toast(d.msg || '更新失败', 'error'); }
+      }).catch(function() { toast('更新失败: 网络错误', 'error'); });
     });
     document.getElementById('edit-ip-modal').addEventListener('click', function(e) {
       if (e.target === this) closeEditIpModal();
@@ -495,6 +543,12 @@
         }).join('');
       }).catch(function() {});
     }
+    // 最近登录记录卡片：点击标题折叠/展开（默认收起，节省首屏空间）
+    (function() {
+      var card = document.getElementById('login-logs-card');
+      var toggle = document.getElementById('login-logs-toggle');
+      if (card && toggle) toggle.addEventListener('click', function() { card.classList.toggle('collapsed'); });
+    })();
 
     // ===== 版本与自升级 =====
     function loadUpgradeInfo() {
@@ -651,7 +705,7 @@
         var strictCb = document.querySelector('input[data-port="' + port + '"][type=checkbox]');
         var strict = strictCb ? strictCb.checked : false;
         api('/rule', { method: 'POST', body: { port: parseInt(port, 10), comment: comment, strict: strict } }).then(function(d) {
-          alert(d.msg || (d.code === 1 ? '已更新' : '失败'));
+          toast(d.msg || (d.code === 1 ? '已更新' : '失败'), d.code === 1 ? 'success' : 'error');
           if (d.code === 1) loadRules();
         });
         return;
@@ -661,9 +715,9 @@
         var port = addBtn.getAttribute('data-port');
         var ip = document.getElementById('ip-' + port).value.trim();
         var remark = document.getElementById('remark-' + port).value.trim();
-        if (!ip) { alert('请输入 IP'); return; }
+        if (!ip) { toast('请输入 IP', 'error'); return; }
         api('/rule/' + port + '/ip', { method: 'POST', body: { ip: ip, remark: remark } }).then(function(d) {
-          alert(d.msg || (d.code === 1 ? '成功' : '失败'));
+          toast(d.msg || (d.code === 1 ? '成功' : '失败'), d.code === 1 ? 'success' : 'error');
           if (d.code === 1) loadRules();
         });
         return;
@@ -684,14 +738,14 @@
         var ip = delIp.getAttribute('data-ip');
         if (!confirm('确认删除白名单 IP: ' + ip + ' ?')) return;
         api('/rule/' + port + '/ip/' + encodeURIComponent(ip), { method: 'DELETE' }).then(function(d) {
-          alert(d.msg || (d.code === 1 ? '成功' : '失败'));
+          toast(d.msg || (d.code === 1 ? '成功' : '失败'), d.code === 1 ? 'success' : 'error');
           if (d.code === 1) loadRules();
         });
         return;
       }
       var sync = e.target.closest('.sync-btn');
       if (sync) {
-        api('/sync').then(function(d) { alert(d.msg || '同步完成'); loadRules(); });
+        api('/sync').then(function(d) { toast(d.msg || '同步完成', d.code === 1 ? 'success' : 'error'); loadRules(); });
         return;
       }
       var delRule = e.target.closest('.del-rule-btn');
@@ -699,7 +753,7 @@
         var port = delRule.getAttribute('data-port');
         if (!confirm('确认删除端口 ' + port + ' 的全部白名单规则？')) return;
         api('/rule/' + port, { method: 'DELETE' }).then(function(d) {
-          alert(d.msg || (d.code === 1 ? '成功' : '失败'));
+          toast(d.msg || (d.code === 1 ? '成功' : '失败'), d.code === 1 ? 'success' : 'error');
           if (d.code === 1) loadRules();
         });
       }
@@ -710,7 +764,7 @@
       if (!cb) return;
       var port = cb.getAttribute('data-port');
       api('/rule/' + port + '/strict', { method: 'POST', body: { strict: cb.checked } }).then(function(d) {
-        alert(d.msg || (d.code === 1 ? '成功' : '失败'));
+        toast(d.msg || (d.code === 1 ? '成功' : '失败'), d.code === 1 ? 'success' : 'error');
         loadRules();
       });
     });
@@ -719,16 +773,16 @@
       var port = document.getElementById('new-port').value.trim();
       var comment = document.getElementById('new-comment').value.trim();
       var strict = document.getElementById('new-strict').checked;
-      if (!port) { alert('请输入端口'); return; }
+      if (!port) { toast('请输入端口', 'error'); return; }
       // 端口唯一性：已存在则禁止创建
       api('/rules').then(function(d) {
         var exists = (d.data || []).some(function(r) { return String(r.port) === port; });
         if (exists) {
-          alert('端口 ' + port + ' 已存在规则，不能重复创建。如需修改用途说明/严格模式，请在该规则上点"编辑"');
+          toast('端口 ' + port + ' 已存在规则，不能重复创建。如需修改用途说明/严格模式，请在该规则上点"编辑"', 'warning');
           return;
         }
         api('/rule', { method: 'POST', body: { port: parseInt(port, 10), comment: comment, strict: strict } }).then(function(d2) {
-          alert(d2.msg || (d2.code === 1 ? '成功' : '失败'));
+          toast(d2.msg || (d2.code === 1 ? '成功' : '失败'), d2.code === 1 ? 'success' : 'error');
           if (d2.code === 1) {
             document.getElementById('new-port').value = '';
             document.getElementById('new-comment').value = '';

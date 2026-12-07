@@ -36,6 +36,8 @@
 - [x] 安全：plans/plan.md 与 git 历史脱敏（filter-repo 重写）
 - [x] 文档：中英双语 README（README.md + README.en.md）+ CHANGELOG 正式版
 - [x] 白名单 IP 编辑：改 IP 值 + 备注（`PUT /api/rule/:port/ip/:ip`，防锁死：严格模式禁止改当前来源 IP 地址）
+- [x] 页面提示改 toast：所有 `alert()` 改为自绘 toast（顶部居中、成功/错误/警告配色、按文案长度自动停留、移动端自适应），消除原生弹窗
+- [x] 最近登录记录支持折叠：点击卡片标题收起/展开（默认收起，带 ▾ 指示与旋转动画）
 
 ## 测试清单
 
